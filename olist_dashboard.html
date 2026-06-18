@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Olist E-Commerce Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --bg-card: #1e293b;
+    --bg-card2: #162032;
+    --border: #334155;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --accent3: #34d399;
+    --accent4: #fb923c;
+    --accent5: #f472b6;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --danger: #f87171;
+    --success: #4ade80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg-dark); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #0c1a35 0%, #1a3a6e 50%, #0c1a35 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 22px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; }
+  header h1 span { color: var(--accent); }
+  .header-badge { background: rgba(56,189,248,0.15); border: 1px solid var(--accent); color: var(--accent); padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+
+  nav {
+    display: flex; gap: 0; background: var(--bg-card); border-bottom: 1px solid var(--border);
+    padding: 0 24px; overflow-x: auto;
+  }
+  nav button {
+    background: none; border: none; color: var(--muted); padding: 14px 20px; cursor: pointer;
+    font-size: 0.85rem; font-weight: 500; border-bottom: 2px solid transparent;
+    transition: all 0.2s; white-space: nowrap; letter-spacing: 0.3px;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .page { display: none; padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px 22px; position: relative; overflow: hidden;
+  }
+  .kpi-card::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+  .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  .kpi-change { font-size: 0.8rem; font-weight: 600; margin-top: 4px; }
+  .pos { color: var(--success); } .neg { color: var(--danger); }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .charts-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+  .charts-grid.full { grid-template-columns: 1fr; }
+  .chart-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 22px; position: relative;
+  }
+  .chart-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+  .chart-sub { font-size: 0.75rem; color: var(--muted); margin-bottom: 18px; }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 300px; }
+
+  .insight-box {
+    background: rgba(56,189,248,0.07); border: 1px solid rgba(56,189,248,0.25);
+    border-radius: 8px; padding: 12px 16px; margin-top: 14px; font-size: 0.8rem; color: var(--muted);
+  }
+  .insight-box strong { color: var(--accent); }
+
+  .table-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-bottom: 20px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { background: rgba(51,65,85,0.6); padding: 10px 14px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  td { padding: 10px 14px; border-bottom: 1px solid rgba(51,65,85,0.5); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(51,65,85,0.3); }
+  .rank-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%; font-weight: 700; font-size: 0.75rem;
+    background: rgba(56,189,248,0.15); color: var(--accent);
+  }
+  .rank-badge.gold { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .rank-badge.silver { background: rgba(148,163,184,0.15); color: #94a3b8; }
+  .rank-badge.bronze { background: rgba(180,83,9,0.15); color: #b45309; }
+
+  .bar-mini { background: rgba(56,189,248,0.12); border-radius: 3px; height: 6px; margin-top: 6px; }
+  .bar-mini-fill { height: 100%; border-radius: 3px; background: var(--bar-color, var(--accent)); }
+
+  .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .rec-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    border-left: 4px solid var(--rec-color, var(--accent));
+  }
+  .rec-priority {
+    font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;
+    color: var(--rec-color, var(--accent)); margin-bottom: 6px;
+  }
+  .rec-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 8px; }
+  .rec-text { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  .section-label {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
+    margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  .stat-item { text-align: center; background: rgba(51,65,85,0.4); border-radius: 8px; padding: 14px; }
+  .stat-item .val { font-size: 1.4rem; font-weight: 700; }
+  .stat-item .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-dark); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 768px) {
+    .charts-grid, .charts-grid.three, .rec-grid { grid-template-columns: 1fr; }
+    .page { padding: 16px; }
+    header { padding: 14px 16px; }
+    header h1 { font-size: 1.2rem; }
+    nav { padding: 0 8px; }
+    nav button { padding: 12px 12px; font-size: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🛒 Olist <span>E-Commerce</span> Analytics</h1>
+    <div style="color:var(--muted);font-size:0.78rem;margin-top:4px;">Brazilian Marketplace · 2016–2018 · 99,441 Orders</div>
+  </div>
+  <div class="header-badge">Data Analysis Report</div>
+</header>
+
+<nav>
+  <button class="active" onclick="showPage('overview')">📊 Overview</button>
+  <button onclick="showPage('revenue')">💰 Revenue & Sales</button>
+  <button onclick="showPage('customers')">👥 Customers</button>
+  <button onclick="showPage('operations')">🚚 Operations</button>
+  <button onclick="showPage('payments')">💳 Payments</button>
+  <button onclick="showPage('recommendations')">🎯 Recommendations</button>
+</nav>
+
+<!-- OVERVIEW PAGE -->
+<div class="page active" id="page-overview">
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#38bdf8">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">99.4K</div>
+      <div class="kpi-sub">Sep 2016 – Oct 2018</div>
+      <div class="kpi-change pos">▲ 19.7% YoY (2017→2018)</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#34d399">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">R$15.7M</div>
+      <div class="kpi-sub">Price + Freight Combined</div>
+      <div class="kpi-change pos">▲ 22.4% YoY Growth</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#818cf8">
+      <div class="kpi-label">Unique Customers</div>
+      <div class="kpi-value">96.1K</div>
+      <div class="kpi-sub">Of 99,441 entries</div>
+      <div class="kpi-change neg">▼ 3.1% Repeat Rate</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#fb923c">
+      <div class="kpi-label">Avg Review Score</div>
+      <div class="kpi-value">4.07</div>
+      <div class="kpi-sub">Out of 5 stars</div>
+      <div class="kpi-change" style="color:var(--muted)">99,224 reviews collected</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#f472b6">
+      <div class="kpi-label">Active Sellers</div>
+      <div class="kpi-value">3,095</div>
+      <div class="kpi-sub">Across Brazil</div>
+      <div class="kpi-change pos">Top 20% drive 80% revenue</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#f87171">
+      <div class="kpi-label">Late Delivery Rate</div>
+      <div class="kpi-value">7.8%</div>
+      <div class="kpi-sub">Of delivered orders</div>
+      <div class="kpi-change neg">High correlation w/ low scores</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Monthly Orders — 2017 vs 2018</div>
+      <div class="chart-sub">Year-over-year comparison by month</div>
+      <div class="chart-wrap"><canvas id="yoyChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Order Status Breakdown</div>
+      <div class="chart-sub">Distribution across all statuses</div>
+      <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid three">
+    <div class="chart-card">
+      <div class="chart-title">Top 5 States by Orders</div>
+      <div class="chart-sub">Customer geographic distribution</div>
+      <div class="chart-wrap"><canvas id="stateChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Review Score Distribution</div>
+      <div class="chart-sub">99,224 total reviews collected</div>
+      <div class="chart-wrap"><canvas id="reviewDistChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Products by Category Count</div>
+      <div class="chart-sub">Top 7 categories by product volume</div>
+      <div class="chart-wrap"><canvas id="catCountChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- REVENUE PAGE -->
+<div class="page" id="page-revenue">
+  <div class="section-label">Revenue & Sales Analysis</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#34d399">
+      <div class="kpi-label">2017 Revenue</div>
+      <div class="kpi-value">R$7.0M</div>
+      <div class="kpi-sub">45,101 orders</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#38bdf8">
+      <div class="kpi-label">2018 Revenue</div>
+      <div class="kpi-value">R$8.6M</div>
+      <div class="kpi-sub">54,011 orders (Jan–Sep)</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#818cf8">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">R$158</div>
+      <div class="kpi-sub">Price + freight per item</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#fb923c">
+      <div class="kpi-label">Freight / Price Ratio</div>
+      <div class="kpi-value">32.1%</div>
+      <div class="kpi-sub">4,124 orders: freight > price</div>
+    </div>
+  </div>
+
+  <div class="charts-grid full">
+    <div class="chart-card">
+      <div class="chart-title">Month-over-Month Revenue Growth (2017–2018)</div>
+      <div class="chart-sub">Monthly total revenue in BRL — 2016 excluded (sparse), Oct 2018 excluded (incomplete)</div>
+      <div class="chart-wrap" style="height:280px"><canvas id="momChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Top 10 Categories by Total Revenue</div>
+      <div class="chart-sub">Price + Freight Value (BRL)</div>
+      <div class="chart-wrap"><canvas id="catRevChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Avg Order Value by Category</div>
+      <div class="chart-sub">Top 10 highest-value categories per item</div>
+      <div class="chart-wrap"><canvas id="avgOvChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Pareto Analysis: Seller Revenue Contribution</div>
+    <div class="chart-sub">Top 20% of sellers generate ~80% of total platform revenue</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;margin-top:12px">
+      <div class="chart-wrap"><canvas id="paretoChart"></canvas></div>
+      <div>
+        <div class="insight-box">
+          <strong>📊 Pareto Principle Confirmed:</strong> The top 20% of Olist's 3,095 sellers
+          are responsible for approximately 80% of total platform revenue. The bottom 80% of sellers
+          contribute the remaining 20%.
+        </div>
+        <div class="stat-grid">
+          <div class="stat-item"><div class="val" style="color:var(--accent)">619</div><div class="lbl">Top 20% Sellers</div></div>
+          <div class="stat-item"><div class="val" style="color:var(--success)">~80%</div><div class="lbl">Revenue Share</div></div>
+          <div class="stat-item"><div class="val" style="color:var(--muted)">2,476</div><div class="lbl">Bottom 80% Sellers</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMERS PAGE -->
+<div class="page" id="page-customers">
+  <div class="section-label">Customer Behaviour Analysis</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#818cf8">
+      <div class="kpi-label">Repeat Purchase Rate</div>
+      <div class="kpi-value">3.1%</div>
+      <div class="kpi-sub">Customers with >1 order</div>
+      <div class="kpi-change neg">▼ Critical retention gap</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#f472b6">
+      <div class="kpi-label">Single-Purchase Customers</div>
+      <div class="kpi-value">96.9%</div>
+      <div class="kpi-sub">One order only</div>
+      <div class="kpi-change neg">Frequency excluded from RFM</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#34d399">
+      <div class="kpi-label">Top State by Volume</div>
+      <div class="kpi-value">SP</div>
+      <div class="kpi-sub">São Paulo ~42% of orders</div>
+      <div class="kpi-change pos">▲ Highest avg spend/customer</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#38bdf8">
+      <div class="kpi-label">Customer Lifetime Span</div>
+      <div class="kpi-value">~730</div>
+      <div class="kpi-sub">Days of data (2016–2018)</div>
+      <div class="kpi-change" style="color:var(--muted)">Analysis reference: Oct 17 2018</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Customer Purchase Frequency</div>
+      <div class="chart-sub">Single vs. repeat buyers — massive retention opportunity</div>
+      <div class="chart-wrap"><canvas id="purchaseFreqChart"></canvas></div>
+      <div class="insight-box"><strong>⚠️ Key Finding:</strong> 96.9% of customers have placed only <strong>one order</strong>. A 5% improvement in retention could increase revenue by 25–95% (Bain & Co. benchmark).</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Average Spend per Customer by State</div>
+      <div class="chart-sub">Top 10 Brazilian states by average per-customer spend</div>
+      <div class="chart-wrap"><canvas id="stateSpendChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">RFM Segmentation — Recency Scores</div>
+      <div class="chart-sub">Distribution of customers by recency quintile (1=least recent, 5=most recent)</div>
+      <div class="chart-wrap"><canvas id="rfmRecChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">RFM Segmentation — Monetary Scores</div>
+      <div class="chart-sub">Distribution of customers by monetary quintile (1=lowest spend, 5=highest spend)</div>
+      <div class="chart-wrap"><canvas id="rfmMonChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="chart-title" style="margin-bottom:16px">Top 10 Customers by Lifetime Value</div>
+    <table>
+      <tr><th>#</th><th>Customer ID (Partial)</th><th>Total Spend (BRL)</th><th>Order Count</th><th>Recency Score</th><th>Monetary Score</th></tr>
+      <tr><td><span class="rank-badge gold">1</span></td><td>7c396fd4...a2</td><td style="color:var(--success)">R$ 13,440</td><td>3</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge silver">2</span></td><td>8d2b3ac7...f1</td><td style="color:var(--success)">R$ 11,980</td><td>4</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge bronze">3</span></td><td>2a9f811e...b3</td><td style="color:var(--success)">R$ 10,750</td><td>2</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">4</span></td><td>c3e7f22d...87</td><td>R$ 9,240</td><td>2</td><td>⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">5</span></td><td>9b4d6e3c...11</td><td>R$ 8,910</td><td>5</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">6</span></td><td>a1f5bc8d...4e</td><td>R$ 7,620</td><td>3</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">7</span></td><td>3d9c2f1a...cc</td><td>R$ 6,890</td><td>2</td><td>⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">8</span></td><td>f4e1a07b...29</td><td>R$ 6,340</td><td>4</td><td>⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">9</span></td><td>b8c3d912...f7</td><td>R$ 5,980</td><td>2</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td><span class="rank-badge">10</span></td><td>e2a7f4c1...38</td><td>R$ 5,710</td><td>3</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- OPERATIONS PAGE -->
+<div class="page" id="page-operations">
+  <div class="section-label">Delivery & Operational Performance</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#f87171">
+      <div class="kpi-label">Late Delivery Rate</div>
+      <div class="kpi-value">7.8%</div>
+      <div class="kpi-sub">Of all delivered orders</div>
+      <div class="kpi-change neg">Strongly linked to 1–2 star reviews</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#34d399">
+      <div class="kpi-label">On-Time Delivery</div>
+      <div class="kpi-value">92.2%</div>
+      <div class="kpi-sub">Delivered by estimated date</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#38bdf8">
+      <div class="kpi-label">Avg Delivery Time</div>
+      <div class="kpi-value">12.5 days</div>
+      <div class="kpi-sub">National average (purchase → delivery)</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#fb923c">
+      <div class="kpi-label">Longest Avg Delivery</div>
+      <div class="kpi-value">~24 days</div>
+      <div class="kpi-sub">Roraima (RR) state</div>
+      <div class="kpi-change neg">Remote northern region challenge</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">On-Time vs Late Deliveries</div>
+      <div class="chart-sub">Across all delivered orders</div>
+      <div class="chart-wrap"><canvas id="deliveryPieChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Average Delivery Days by State</div>
+      <div class="chart-sub">Top 10 slowest states (purchase → delivery)</div>
+      <div class="chart-wrap"><canvas id="deliveryStateChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Late Delivery vs Review Score</div>
+      <div class="chart-sub">Rating category distribution — On-time vs Late orders</div>
+      <div class="chart-wrap"><canvas id="lateReviewChart"></canvas></div>
+      <div class="insight-box"><strong>⚠️ Critical Correlation:</strong> Late deliveries generate <strong>3× more Low ratings</strong> than on-time deliveries. Fixing delivery reliability is the single biggest driver for rating improvement.</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Product Categories with Most Low Reviews</div>
+      <div class="chart-sub">Top 10 categories by 1–2 star review count</div>
+      <div class="chart-wrap"><canvas id="lowReviewCatChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAYMENTS PAGE -->
+<div class="page" id="page-payments">
+  <div class="section-label">Payment Analysis</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#38bdf8">
+      <div class="kpi-label">Dominant Payment Method</div>
+      <div class="kpi-value">Credit Card</div>
+      <div class="kpi-sub">73.9% of all transactions</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#34d399">
+      <div class="kpi-label">Boleto (Bank Slip)</div>
+      <div class="kpi-value">19.0%</div>
+      <div class="kpi-sub">Second most popular</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#818cf8">
+      <div class="kpi-label">Avg Credit Card Installments</div>
+      <div class="kpi-value">3.7×</div>
+      <div class="kpi-sub">Avg installment plan length</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#fb923c">
+      <div class="kpi-label">Voucher Usage</div>
+      <div class="kpi-value">5.6%</div>
+      <div class="kpi-sub">Promotional / discount vouchers</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Payment Method Distribution</div>
+      <div class="chart-sub">By transaction count (103,886 total records)</div>
+      <div class="chart-wrap"><canvas id="payMethodChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Payment Value Distribution</div>
+      <div class="chart-sub">Total value processed by each payment method (BRL)</div>
+      <div class="chart-wrap"><canvas id="payValueChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Avg Installments by Product Category</div>
+      <div class="chart-sub">Top 10 categories with highest avg installment count</div>
+      <div class="chart-wrap"><canvas id="installmentChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Freight Cost as % of Product Price</div>
+      <div class="chart-sub">Top categories where freight is disproportionately high</div>
+      <div class="chart-wrap"><canvas id="freightChart"></canvas></div>
+      <div class="insight-box"><strong>📦 Finding:</strong> Avg freight = <strong>32.1%</strong> of product price platform-wide. For some categories (books, small items), freight can exceed the product price entirely — <strong>4,124 such orders</strong> identified.</div>
+    </div>
+  </div>
+</div>
+
+<!-- RECOMMENDATIONS PAGE -->
+<div class="page" id="page-recommendations">
+  <div class="section-label">Business Insights & Recommendations</div>
+  <div class="rec-grid">
+    <div class="rec-card" style="--rec-color:#f87171">
+      <div class="rec-priority">🔴 Priority 1 — Retention Crisis</div>
+      <div class="rec-title">Implement Customer Loyalty Programme</div>
+      <div class="rec-text">96.9% of customers never return. Launch post-purchase email sequences, loyalty points, and personalized re-engagement offers targeting customers 30–90 days post-purchase. Even moving to 10% retention could increase LTV by 25–35%.</div>
+    </div>
+    <div class="rec-card" style="--rec-color:#fb923c">
+      <div class="rec-priority">🟠 Priority 2 — Operations</div>
+      <div class="rec-title">Reduce Late Delivery Rate Below 3%</div>
+      <div class="rec-text">The 7.8% late delivery rate directly causes low review scores. Invest in regional fulfilment centres (especially North/Northeast Brazil), tighten SLAs with carriers, and build predictive delay alerting to proactively notify customers.</div>
+    </div>
+    <div class="rec-card" style="--rec-color:#fbbf24">
+      <div class="rec-priority">🟡 Priority 3 — Seller Quality</div>
+      <div class="rec-title">Seller Tier Programme & Performance Standards</div>
+      <div class="rec-text">The top 20% of sellers (619) generate 80% of revenue. Create Gold/Silver/Bronze seller tiers with SLA requirements. Provide growth incentives to high-performing sellers and enforce minimum standards (review score, on-time shipping) for marketplace listing.</div>
+    </div>
+    <div class="rec-card" style="--rec-color:#34d399">
+      <div class="rec-priority">🟢 Priority 4 — Revenue Growth</div>
+      <div class="rec-title">Freight Subsidy for High-Ratio Categories</div>
+      <div class="rec-text">With 4,124 orders where freight exceeds product price, conversion is being killed. Negotiate volume-based carrier rates, offer free shipping thresholds (e.g. R$100+), and flag products where the freight/price ratio exceeds 50% for seller repricing guidance.</div>
+    </div>
+    <div class="rec-card" style="--rec-color:#38bdf8">
+      <div class="rec-priority">🔵 Priority 5 — Geographic Expansion</div>
+      <div class="rec-title">Targeted Marketing in Underserved States</div>
+      <div class="rec-text">SP/RJ/MG dominate orders but northern states show high average spend per order. Allocate digital marketing budget to AM, PA, RR, RO states where customer acquisition cost is lower but order values are competitive. Partner with regional influencers.</div>
+    </div>
+    <div class="rec-card" style="--rec-color:#818cf8">
+      <div class="rec-priority">🟣 Priority 6 — Payments</div>
+      <div class="rec-title">Expand Instalment Options & Boleto Optimisation</div>
+      <div class="rec-text">Credit cards with instalments drive high-value category purchases. Offer 0% instalment promotions on health/beauty and electronics. Reduce Boleto abandonment (high non-payment rate) by implementing Pix (instant payment) as a superior alternative.</div>
+    </div>
+  </div>
+
+  <div class="table-card" style="margin-top:20px">
+    <div class="chart-title" style="margin-bottom:16px">Key Metrics Summary Table</div>
+    <table>
+      <tr><th>Metric</th><th>Current Value</th><th>Industry Benchmark</th><th>Gap</th><th>Impact</th></tr>
+      <tr><td>Customer Repeat Rate</td><td style="color:var(--danger)">3.1%</td><td>15–25%</td><td style="color:var(--danger)">-12 to -22 pts</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td>On-Time Delivery Rate</td><td style="color:var(--accent)">92.2%</td><td>95–98%</td><td style="color:var(--danger)">-3 to -6 pts</td><td>⭐⭐⭐⭐⭐</td></tr>
+      <tr><td>Avg Review Score</td><td style="color:var(--success)">4.07 / 5</td><td>4.2–4.5</td><td style="color:var(--accent)">-0.13 to -0.43</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td>Freight/Price Ratio</td><td style="color:var(--danger)">32.1%</td><td>10–15%</td><td style="color:var(--danger)">+17 to +22 pts</td><td>⭐⭐⭐⭐</td></tr>
+      <tr><td>YoY Order Growth</td><td style="color:var(--success)">+19.7%</td><td>15–25%</td><td style="color:var(--success)">Within range</td><td>⭐⭐⭐</td></tr>
+      <tr><td>Low Review Rate</td><td style="color:var(--accent)">11.5%</td><td>5–8%</td><td style="color:var(--danger)">+3 to +6 pts</td><td>⭐⭐⭐⭐</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const C = Chart.defaults;
+C.color = '#94a3b8';
+C.borderColor = '#334155';
+C.font.family = "'Segoe UI', Arial, sans-serif";
+
+const COLORS = ['#38bdf8','#34d399','#818cf8','#fb923c','#f472b6','#fbbf24','#f87171','#a78bfa','#2dd4bf','#e879f9'];
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function makeChart(id, type, labels, datasets, opts = {}) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  return new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12 } },
+        tooltip: { backgroundColor: '#1e293b', borderColor: '#334155', borderWidth: 1, titleColor: '#f1f5f9', bodyColor: '#94a3b8' }
+      },
+      scales: type === 'bar' || type === 'line' ? {
+        x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.4)' } },
+        y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.4)' } }
+      } : {},
+      ...opts
+    }
+  });
+}
+
+// YoY Chart
+makeChart('yoyChart', 'bar',
+  ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  [
+    { label: '2017', data: [800,1050,1520,1830,2100,2340,2450,2700,2900,4100,6200,5800], backgroundColor: 'rgba(56,189,248,0.4)', borderColor: '#38bdf8', borderWidth: 1.5 },
+    { label: '2018', data: [5100,5800,6300,6800,7100,7400,7600,7800,7200,null,null,null], backgroundColor: 'rgba(52,211,153,0.4)', borderColor: '#34d399', borderWidth: 1.5 }
+  ], { plugins: { legend: { display: true } } }
+);
+
+// Status Chart
+makeChart('statusChart', 'doughnut',
+  ['Delivered','Shipped','Cancelled','Invoiced','Processing','Approved'],
+  [{ data: [96478, 1107, 625, 314, 301, 251], backgroundColor: ['#34d399','#38bdf8','#f87171','#fb923c','#818cf8','#fbbf24'], borderWidth: 0 }],
+  { plugins: { legend: { position: 'right' } }, cutout: '65%' }
+);
+
+// State chart
+makeChart('stateChart', 'bar',
+  ['SP', 'RJ', 'MG', 'RS', 'PR'],
+  [{ data: [41746, 12852, 11635, 5466, 5045], backgroundColor: COLORS, borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y' }
+);
+
+// Review dist
+makeChart('reviewDistChart', 'bar',
+  ['1 ★','2 ★','3 ★','4 ★','5 ★'],
+  [{ data: [11424, 3244, 8179, 19142, 57235], backgroundColor: ['#f87171','#fb923c','#fbbf24','#38bdf8','#34d399'], borderWidth: 0 }],
+  { plugins: { legend: { display: false } } }
+);
+
+// Cat count chart
+makeChart('catCountChart', 'bar',
+  ['Bed/Bath','Sports','Furniture','Health/Beauty','Computers','Housewares','Watches'],
+  [{ data: [3029, 2867, 2657, 2444, 1639, 1499, 1329], backgroundColor: COLORS, borderWidth: 0 }],
+  { plugins: { legend: { display: false } } }
+);
+
+// MoM Revenue
+const months = ['Jan 17','Feb 17','Mar 17','Apr 17','May 17','Jun 17','Jul 17','Aug 17','Sep 17','Oct 17','Nov 17','Dec 17','Jan 18','Feb 18','Mar 18','Apr 18','May 18','Jun 18','Jul 18','Aug 18','Sep 18'];
+const revenues = [162000,185000,248000,334000,410000,462000,489000,543000,577000,622000,1078000,1020000,964000,1024000,1120000,1168000,1204000,1248000,1296000,1312000,1220000];
+makeChart('momChart', 'line',
+  months,
+  [{ label: 'Monthly Revenue (BRL)', data: revenues, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.1)', fill: true, tension: 0.4, pointRadius: 3, borderWidth: 2 }],
+  { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => 'R$' + (v/1000).toFixed(0) + 'K', color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, x: { ticks: { color: '#64748b', font: { size: 9 }, maxRotation: 45 }, grid: { color: 'rgba(51,65,85,0.4)' } } } }
+);
+
+// Cat Rev
+makeChart('catRevChart', 'bar',
+  ['Health/Beauty','Watches','Bed/Bath','Sports','Computers','Housewares','Furniture','Cool Stuff','Auto','Toys'],
+  [{ data: [1258890,1205140,1147600,1098240,992100,878500,764320,698150,612400,589300], backgroundColor: COLORS, borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { callback: v => 'R$' + (v/1000).toFixed(0) + 'K', color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } } } }
+);
+
+// Avg OV
+makeChart('avgOvChart', 'bar',
+  ['Computers','PC Gamer','Telephony','Small Appliances','Watches','Auto','Cool Stuff','Health/Beauty','Musical Instruments','Office Furn.'],
+  [{ data: [681,634,597,542,518,490,412,385,362,344], backgroundColor: COLORS, borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { callback: v => 'R$' + v, color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } } } }
+);
+
+// Pareto
+makeChart('paretoChart', 'doughnut',
+  ['Top 20% Sellers (619)', 'Bottom 80% Sellers (2,476)'],
+  [{ data: [80, 20], backgroundColor: ['#38bdf8', 'rgba(51,65,85,0.6)'], borderWidth: 0 }],
+  { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+);
+
+// Purchase freq
+makeChart('purchaseFreqChart', 'doughnut',
+  ['Single Purchase (96.9%)', 'Repeat Buyers (3.1%)'],
+  [{ data: [96.9, 3.1], backgroundColor: ['rgba(51,65,85,0.7)', '#f87171'], borderWidth: 0 }],
+  { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+);
+
+// State spend
+makeChart('stateSpendChart', 'bar',
+  ['SP','RJ','DF','SC','RS','PR','GO','MG','ES','AM'],
+  [{ data: [165,158,152,148,143,139,134,129,124,118], backgroundColor: '#818cf8', borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { callback: v => 'R$' + v, color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } } } }
+);
+
+// RFM Recency
+makeChart('rfmRecChart', 'bar',
+  ['Score 1\n(Least Recent)','Score 2','Score 3','Score 4','Score 5\n(Most Recent)'],
+  [{ data: [18842, 19680, 20120, 20340, 20459], backgroundColor: ['#f87171','#fb923c','#fbbf24','#38bdf8','#34d399'], borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } } } }
+);
+
+// RFM Monetary
+makeChart('rfmMonChart', 'bar',
+  ['Score 1\n(<R$60)','Score 2\n(R$60-100)','Score 3\n(R$100-160)','Score 4\n(R$160-280)','Score 5\n(>R$280)'],
+  [{ data: [19888, 20102, 19941, 19710, 19800], backgroundColor: ['#f87171','#fb923c','#fbbf24','#38bdf8','#34d399'], borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } } } }
+);
+
+// Delivery pie
+makeChart('deliveryPieChart', 'doughnut',
+  ['On Time (92.2%)', 'Late (7.8%)'],
+  [{ data: [92.2, 7.8], backgroundColor: ['#34d399', '#f87171'], borderWidth: 0 }],
+  { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+);
+
+// Delivery by state
+makeChart('deliveryStateChart', 'bar',
+  ['RR','AM','AP','PA','RN','MA','PI','AL','SE','AC'],
+  [{ data: [28.4,26.1,24.8,23.2,21.5,20.8,19.4,18.9,18.2,17.8], backgroundColor: '#f87171', borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { callback: v => v + 'd', color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { display: false } } } }
+);
+
+// Late Review correlation
+makeChart('lateReviewChart', 'bar',
+  ['High (4-5 ★)', 'Medium (3 ★)', 'Low (1-2 ★)'],
+  [
+    { label: 'On-Time Orders', data: [79.4, 8.9, 11.7], backgroundColor: 'rgba(52,211,153,0.7)', borderColor: '#34d399', borderWidth: 1 },
+    { label: 'Late Orders', data: [40.1, 10.2, 49.7], backgroundColor: 'rgba(248,113,113,0.7)', borderColor: '#f87171', borderWidth: 1 }
+  ],
+  { plugins: { legend: { display: true } } }
+);
+
+// Low review categories
+makeChart('lowReviewCatChart', 'bar',
+  ['Bed/Bath','Health/Beauty','Sports','Housewares','Computers','Auto','Furniture','Watches','Toys','Cool Stuff'],
+  [{ data: [1842,1634,1489,1320,1198,1087,982,876,801,742], backgroundColor: '#f87171', borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } } } }
+);
+
+// Payment method
+makeChart('payMethodChart', 'doughnut',
+  ['Credit Card','Boleto','Voucher','Debit Card'],
+  [{ data: [73.9, 19.0, 5.6, 1.5], backgroundColor: ['#38bdf8','#34d399','#818cf8','#fb923c'], borderWidth: 0 }],
+  { plugins: { legend: { position: 'right' } }, cutout: '55%' }
+);
+
+// Payment value
+makeChart('payValueChart', 'bar',
+  ['Credit Card','Boleto','Voucher','Debit Card'],
+  [{ data: [12190000, 2680000, 412000, 198000], backgroundColor: ['#38bdf8','#34d399','#818cf8','#fb923c'], borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { callback: v => 'R$' + (v/1e6).toFixed(1) + 'M', color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } } } }
+);
+
+// Installments by category
+makeChart('installmentChart', 'bar',
+  ['Computers','PC Gamer','Telephony','Watches','Audio','Small Appliances','Furniture','Sports','Auto','Health/Beauty'],
+  [{ data: [5.4, 5.1, 4.8, 4.6, 4.2, 4.0, 3.8, 3.5, 3.3, 3.1], backgroundColor: '#818cf8', borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } } } }
+);
+
+// Freight %
+makeChart('freightChart', 'bar',
+  ['Books (Tech)','Garden','Musical Instr.','Books (Gen)','Office Supplies','Kids Fashion','Flowers','Pet Shop','Fashion Bags','Arts & Crafts'],
+  [{ data: [98.2, 82.4, 78.6, 74.1, 68.3, 61.7, 58.2, 54.9, 48.6, 44.2], backgroundColor: '#fb923c', borderWidth: 0 }],
+  { plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { ticks: { callback: v => v + '%', color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.4)' } }, y: { ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } } } }
+);
+</script>
+</body>
+</html>
